@@ -33,6 +33,7 @@ export interface Pedido {
     https: boolean;
     cookies: Record<string, string>;
     novosCookies: string[];
+    soOlhar: boolean; // visita de demonstração: vê o painel, mas não muda nada
 }
 
 export function montarPedido(req: IncomingMessage, res: ServerResponse, pool: Pool, corpo: string): Pedido {
@@ -47,7 +48,7 @@ export function montarPedido(req: IncomingMessage, res: ServerResponse, pool: Po
     return {
         req, res, pool, metodo: req.method || 'GET', query: url.searchParams, corpo: new URLSearchParams(corpo), ip,
         local: !NA_NUVEM && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(ip),
-        https: req.headers['x-forwarded-proto'] === 'https', cookies, novosCookies: [],
+        https: req.headers['x-forwarded-proto'] === 'https', cookies, novosCookies: [], soOlhar: false,
     };
 }
 
@@ -107,27 +108,45 @@ export async function abrirSessao(p: Pedido, barbeiro: number) {
 export async function fecharSessao(p: Pedido) {
     if (p.cookies.sessao) await p.pool.query('DELETE FROM sessoes WHERE resumo = ?', [resumir(p.cookies.sessao)]);
     gravarCookie(p, 'sessao', '', '; Max-Age=0');
+    gravarCookie(p, 'olhar', '', '; Max-Age=0');
 }
+export const comecarVisita = (p: Pedido) => gravarCookie(p, 'olhar', '1');
 export async function barbeiroLogado(p: Pedido): Promise<number> {
     if (p.cookies.sessao) {
         const [s] = await p.pool.query('SELECT barbeiro_id FROM sessoes WHERE resumo = ? AND expira > ?', [resumir(p.cookies.sessao), agora()]);
         if (s) return s.barbeiro_id;
     }
+    if (DEMONSTRACAO && p.cookies.olhar === '1') {
+        const [b] = await p.pool.query('SELECT id FROM barbeiros ORDER BY id LIMIT 1');
+        if (b) {
+            p.soOlhar = true;
+            // Todas as telas do painel passam por aqui antes de gravar: nenhum envio da visita segue adiante.
+            if (p.metodo !== 'GET') throw new Resposta(403, pagina('Só para olhar', '<p>Nada foi alterado. Nesta visita os botões não mudam a agenda.</p><p><a href="painel">Voltar para a agenda</a></p>', p));
+            return b.id;
+        }
+    }
     throw new Resposta(302, '', '/entrar');
 }
 
 export const linkWhatsapp = (numero: string, mensagem: string) => `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`;
-export const endereco = (pagina: string) => (process.env.SITE_URL || 'http://localhost:8010').replace(/\/+$/, '') + '/' + pagina;
+export const endereco = (pagina: string) => (process.env.SITE_URL || (NA_NUVEM ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:8010')).replace(/\/+$/, '') + '/' + pagina;
 
 // Na versão pública do portfólio, ninguém deve deixar dado de verdade.
-const DEMONSTRACAO = NA_NUVEM || process.env.DEMO === '1'
-    ? '<p class="aviso">Demonstração de portfólio: não é uma barbearia de verdade. Use nome e número inventados.</p>' : '';
+export const DEMONSTRACAO = NA_NUVEM || process.env.DEMO === '1';
+const AVISO = '<p class="aviso">Demonstração de portfólio: não é uma barbearia de verdade. Use nome e número inventados.</p>';
+const AVISO_VISITA = '<p class="aviso">Você está vendo a área do barbeiro só para olhar. Os clientes são inventados. <a href="/">Voltar ao site</a></p>';
 
-export function pagina(titulo: string, miolo: string, painel = false): string {
+// Na visita, só os clientes de exemplo (DDD 00, que não existe) aparecem com nome.
+export const nomeNaTela = (p: Pedido, nome: string, whatsapp: string) => (p.soOlhar && !whatsapp.startsWith('5500') ? 'Visitante do site' : nome);
+export const botaoWhatsapp = (p: Pedido, numero: string, mensagem: string, rotulo: string) => (p.soOlhar
+    ? `<span>${e(rotulo)}: desligado na visita</span>`
+    : `<a class="botao" target="_blank" rel="noopener" href="${e(linkWhatsapp(numero, mensagem))}">${e(rotulo)}</a>`);
+
+export function pagina(titulo: string, miolo: string, painel?: Pedido): string {
     const menu = painel ? '<nav><a href="painel">Agenda</a><a href="voltar">Hora de voltar</a><a href="relatorio">Ganhos</a>'
         + '<a href="servicos">Serviços</a><a href="horarios">Horários</a><a href="sair">Sair</a></nav>' : '';
     return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
         + '<meta name="viewport" content="width=device-width, initial-scale=1">'
         + `<title>${e(titulo)}</title><link rel="stylesheet" href="estilo.css"><script src="efeitos.js"></script></head><body><main>`
-        + `${menu}<h1>${e(titulo)}</h1>${DEMONSTRACAO}${miolo}</main></body></html>`;
+        + `${menu}<h1>${e(titulo)}</h1>${DEMONSTRACAO ? (painel?.soOlhar ? AVISO_VISITA : AVISO) : ''}${miolo}</main></body></html>`;
 }

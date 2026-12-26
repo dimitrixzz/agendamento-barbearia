@@ -11,6 +11,7 @@
     "teste": "node testes/teste.ts",
     "ataques": "node testes/qa.ts",
     "criar-banco": "node --env-file=.env banco/criar.ts",
+    "exemplos": "node --env-file=.env banco/exemplos.ts",
     "admin-nuvem": "node --env-file=.env src/servidor.ts"
   },
   "dependencies": {

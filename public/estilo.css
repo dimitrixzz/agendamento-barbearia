@@ -228,6 +228,12 @@ li > .acoes:has([value="atendido"]) { flex: 1 1 100%; }
 }
 .botao:hover { filter: brightness(1.12); }
 
+/* Convite da demonstração: ver a área do barbeiro */
+.visita { display: grid; gap: 6px; margin: 28px 0 0; text-align: center; color: var(--suave); }
+.visita a { display: flex; align-items: center; justify-content: center; min-height: 52px; font-weight: 700; text-decoration: none; color: var(--tinta); background: var(--papel); border: 1.5px solid var(--latao); border-radius: 10px; }
+.visita a:hover { background: var(--fundo); }
+.aviso a { color: inherit; }
+
 /* Recados */
 .aviso, .ok { margin: 0 0 16px; padding: 14px 16px; font-weight: 600; border: 1.5px solid; border-radius: var(--raio); }
 .aviso { color: var(--aviso); background: var(--aviso-fundo); }

@@ -1,18 +1,23 @@
 // As telas. Cada função devolve o HTML pronto.
-import { DIAS_A_FRENTE, Recusa, diaValido, entrarNaFila, filaComVaga, horaDeVoltar, horariosLivres, marcar, nomeValido, podeTentar } from './agenda.ts';
+import { DIAS_A_FRENTE, Recusa, diaValido, entrarNaFila, filaComVaga, horaDeVoltar, horariosLivres, marcar, nomeValido, podeTentar, proximoDia } from './agenda.ts';
 import { agora, agoraMs, completa, curta, dataReal, hoje, ms, somarDias, texto } from './tempo.ts';
-import { Resposta, abrirSessao, barbeiroLogado, bruto, campo, csrf, dinheiro, e, endereco, enviado, fecharSessao, guardarSenha, linkWhatsapp, pagina, pedido, senhaConfere } from './web.ts';
+import { DEMONSTRACAO, Resposta, abrirSessao, barbeiroLogado, botaoWhatsapp, bruto, campo, comecarVisita, csrf, dinheiro, e, endereco, enviado, fecharSessao, guardarSenha, nomeNaTela, pagina, pedido, senhaConfere } from './web.ts';
 import type { Pedido } from './web.ts';
 
 // Só aceita número inteiro de tamanho normal; o resto vira 0.
 const inteiro = (t: string) => (/^\d{1,9}$/.test(t) ? Number(t) : 0);
+
+// Convite para conhecer o outro lado do sistema; só existe na demonstração.
+const convite = (dia = '') => (DEMONSTRACAO
+    ? `<p class="visita"><a href="demonstracao${dia ? '?dia=' + e(dia) : ''}">Ver como barbeiro</a><span>Agenda, ganhos e clientes, só para olhar.</span></p>` : '');
 
 async function inicio(p: Pedido): Promise<string> {
     const titulo = 'Agende seu horário';
     const servico = inteiro(pedido(p, 'servico'));
     const barbeiro = inteiro(pedido(p, 'barbeiro'));
     let dia = pedido(p, 'dia');
-    if (!diaValido(dia)) dia = hoje();
+    const semDia = !diaValido(dia);
+    if (semDia) dia = hoje();
     let erro = '', codigo = '', naFila = '';
 
     if (enviado(p)) {
@@ -38,19 +43,20 @@ async function inicio(p: Pedido): Promise<string> {
     if (codigo) {
         const link = 'cancelar?c=' + codigo;
         return pagina(titulo, `${h}<p class="ok">Marcado para ${curta(dia)} às ${e(campo(p.corpo, 'hora'))}.</p>`
-            + `<p>Guarde este link para cancelar se precisar:<br><a href="${e(link)}">${e(endereco(link))}</a></p>`);
+            + `<p>Guarde este link para cancelar se precisar:<br><a href="${e(link)}">${e(endereco(link))}</a></p>` + convite(dia));
     }
     if (naFila) return pagina(titulo, `${h}<p class="ok">${e(naFila)}</p>`);
     if (!servicos.length || !barbeiros.length) {
         return pagina(titulo, `${h}<p class="aviso">A barbearia ainda está sendo configurada.</p><p><a href="entrar">Sou o barbeiro</a></p>`);
     }
+    const escolhido = servicos.find((s) => s.id === servico);
+    if (semDia) dia = await proximoDia(p.pool, barbeiro || barbeiros[0].id, (escolhido || servicos[0]).duracao_min);
     const opcao = (id: number, sel: number, rotulo: string) => `<option value="${id}"${id === sel ? ' selected' : ''}>${rotulo}</option>`;
     h += '<form method="get">'
         + `<label>Serviço<select name="servico">${servicos.map((s) => opcao(s.id, servico, `${e(s.nome)} · ${s.duracao_min} min · ${dinheiro(s.preco)}`)).join('')}</select></label>`
         + `<label>Barbeiro<select name="barbeiro">${barbeiros.map((b) => opcao(b.id, barbeiro, e(b.nome))).join('')}</select></label>`
         + `<label>Dia<input type="date" name="dia" value="${e(dia)}" min="${hoje()}" max="${somarDias(hoje(), DIAS_A_FRENTE)}"></label>`
         + '<button>Ver horários</button></form>';
-    const escolhido = servicos.find((s) => s.id === servico);
     if (escolhido && barbeiro) {
         const livres = await horariosLivres(p.pool, barbeiro, escolhido.duracao_min, dia);
         h += `<form method="post">${csrf(p)}<input type="hidden" name="servico" value="${servico}">`
@@ -63,7 +69,7 @@ async function inicio(p: Pedido): Promise<string> {
             + '<label>WhatsApp com DDD<input type="tel" name="whatsapp" autocomplete="tel" required></label>'
             + `<button>${livres.length ? 'Marcar' : 'Entrar na fila'}</button></form>`;
     }
-    return pagina(titulo, h);
+    return pagina(titulo, h + convite());
 }
 
 async function cancelar(p: Pedido): Promise<string> {
@@ -122,7 +128,7 @@ async function entrar(p: Pedido): Promise<string> {
         + (primeiro ? '<label>Nome<input name="nome" required maxlength="80"></label>' : '')
         + '<label>E-mail<input type="email" name="email" autocomplete="username" required></label>'
         + `<label>Senha<input type="password" name="senha" autocomplete="${primeiro ? 'new-password' : 'current-password'}" required></label>`
-        + `<button>${primeiro ? 'Criar conta' : 'Entrar'}</button></form>`);
+        + `<button>${primeiro ? 'Criar conta' : 'Entrar'}</button></form>` + (primeiro ? '' : convite()));
 }
 
 async function painel(p: Pedido): Promise<string> {
@@ -137,12 +143,12 @@ async function painel(p: Pedido): Promise<string> {
                 [situacao, inteiro(campo(p.corpo, 'id')), eu, situacao, agora()]);
         }
     }
-    const agenda: any[] = await p.pool.query(`SELECT a.id, a.inicio, a.situacao, a.nome, s.nome AS servico FROM agendamentos a
-        JOIN servicos s ON s.id = a.servico_id WHERE a.barbeiro_id = ? AND DATE(a.inicio) = ? ORDER BY a.inicio`, [eu, dia]);
+    const agenda: any[] = await p.pool.query(`SELECT a.id, a.inicio, a.situacao, a.nome, c.whatsapp, s.nome AS servico FROM agendamentos a
+        JOIN servicos s ON s.id = a.servico_id JOIN clientes c ON c.id = a.cliente_id WHERE a.barbeiro_id = ? AND DATE(a.inicio) = ? ORDER BY a.inicio`, [eu, dia]);
 
     let h = `<form method="get"><label>Dia<input type="date" name="dia" value="${e(dia)}" onchange="this.form.submit()"></label></form>`;
     if (!agenda.length) h += '<p>Nada marcado neste dia.</p>';
-    h += '<ul>' + agenda.map((a) => `<li class="${e(a.situacao)}"><div><strong>${a.inicio.slice(11, 16)} · ${e(a.nome)}</strong><br>${e(a.servico)} · ${e(a.situacao)}</div>`
+    h += '<ul>' + agenda.map((a) => `<li class="${e(a.situacao)}"><div><strong>${a.inicio.slice(11, 16)} · ${e(nomeNaTela(p, a.nome, a.whatsapp))}</strong><br>${e(a.servico)} · ${e(a.situacao)}</div>`
         + (a.situacao === 'marcado' ? `<form method="post" class="acoes">${csrf(p)}<input type="hidden" name="id" value="${a.id}"><input type="hidden" name="dia" value="${e(dia)}">`
             + '<button name="situacao" value="atendido">Atendido</button><button name="situacao" value="cancelado">Cancelar</button></form>' : '')
         + '</li>').join('') + '</ul>';
@@ -152,17 +158,17 @@ async function painel(p: Pedido): Promise<string> {
     for (const { dia: d } of dias) {
         h += `<h2>Fila de espera de ${curta(d)}</h2><ul>`;
         for (const c of await filaComVaga(p.pool, eu, d)) {
-            h += `<li><div><strong>${e(c.nome)}</strong><br>${e(c.servico)}</div>`;
+            h += `<li><div><strong>${e(nomeNaTela(p, c.nome, c.whatsapp))}</strong><br>${e(c.servico)}</div>`;
             if (c.vagas.length) {
                 const msg = `Oi, ${c.nome}! Abriu vaga em ${curta(d)} (${c.vagas.slice(0, 3).join(', ')}). Marque aqui: ${endereco('')}`;
-                h += `<a class="botao" target="_blank" rel="noopener" href="${e(linkWhatsapp(c.whatsapp, msg))}">Avisar no WhatsApp</a></li>`;
+                h += botaoWhatsapp(p, c.whatsapp, msg, 'Avisar no WhatsApp') + '</li>';
             } else {
                 h += '<span>sem vaga ainda</span></li>';
             }
         }
         h += '</ul>';
     }
-    return pagina('Agenda', h, true);
+    return pagina('Agenda', h, p);
 }
 
 async function horarios(p: Pedido): Promise<string> {
@@ -226,7 +232,7 @@ async function horarios(p: Pedido): Promise<string> {
         + `</ul><form method="post">${csrf(p)}<input type="hidden" name="acao" value="bloqueio">`
         + '<label>De<input type="datetime-local" name="de" required></label><label>Até<input type="datetime-local" name="ate" required></label>'
         + '<button>Fechar período</button></form>';
-    return pagina('Horários', h, true);
+    return pagina('Horários', h, p);
 }
 
 async function servicos(p: Pedido): Promise<string> {
@@ -253,7 +259,7 @@ async function servicos(p: Pedido): Promise<string> {
             + `<form method="post" class="acoes">${csrf(p)}<button name="remover" value="${s.id}">Remover</button></form></li>`).join('') + '</ul>'
         + `<form method="post">${csrf(p)}<label>Nome<input name="nome" required maxlength="80"></label>`
         + '<label>Duração em minutos<input name="duracao" type="number" min="5" max="480" step="5" required></label>'
-        + '<label>Preço em reais<input name="preco" type="number" min="1" step="0.01" required></label><button>Salvar</button></form>', true);
+        + '<label>Preço em reais<input name="preco" type="number" min="1" step="0.01" required></label><button>Salvar</button></form>', p);
 }
 
 async function voltar(p: Pedido): Promise<string> {
@@ -262,9 +268,9 @@ async function voltar(p: Pedido): Promise<string> {
         + (lista.length ? '' : '<p>Ninguém atrasado por enquanto.</p>')
         + '<ul>' + lista.map((c) => {
             const msg = `Oi, ${c.nome}! Já faz ${c.dias} dias do último corte. Quer marcar? ${endereco('')}`;
-            return `<li><div><strong>${e(c.nome)}</strong><br>há ${c.dias} dias · costuma vir a cada ${c.intervalo}</div>`
-                + `<a class="botao" target="_blank" rel="noopener" href="${e(linkWhatsapp(c.whatsapp, msg))}">Chamar</a></li>`;
-        }).join('') + '</ul>', true);
+            return `<li><div><strong>${e(nomeNaTela(p, c.nome, c.whatsapp))}</strong><br>há ${c.dias} dias · costuma vir a cada ${c.intervalo}</div>`
+                + botaoWhatsapp(p, c.whatsapp, msg, 'Chamar') + '</li>';
+        }).join('') + '</ul>', p);
 }
 
 async function relatorio(p: Pedido): Promise<string> {
@@ -283,15 +289,28 @@ async function relatorio(p: Pedido): Promise<string> {
         h += '<h2>Horários mais cheios</h2>' + horas.map((x) =>
             `<p class="barra"><span>${x.hora}h</span><i style="width:${Math.round((x.total / maior) * 70)}%"></i>${x.total}</p>`).join('');
     }
-    return pagina('Ganhos do mês', h, true);
+    return pagina('Ganhos do mês', h, p);
+}
+
+async function demonstracao(p: Pedido): Promise<string> {
+    if (!DEMONSTRACAO) throw new Resposta(404, 'Página não encontrada.');
+    comecarVisita(p);
+    let dia = pedido(p, 'dia');
+    if (!dataReal(dia)) {
+        // Abre no próximo dia com cliente marcado, para a visita não cair numa agenda vazia.
+        const [a] = await p.pool.query("SELECT DATE(MIN(inicio)) AS dia FROM agendamentos WHERE situacao = 'marcado' AND inicio > ?", [agora()]);
+        dia = a.dia || hoje();
+    }
+    throw new Resposta(302, '', '/painel?dia=' + dia);
 }
 
 async function sair(p: Pedido): Promise<string> {
+    const visita = DEMONSTRACAO && !p.cookies.sessao;
     await fecharSessao(p);
-    throw new Resposta(302, '', '/entrar');
+    throw new Resposta(302, '', visita ? '/' : '/entrar');
 }
 
 export const rotas: Record<string, (p: Pedido) => Promise<string>> = {
     '/': inicio, '/cancelar': cancelar, '/entrar': entrar, '/painel': painel, '/horarios': horarios,
-    '/servicos': servicos, '/voltar': voltar, '/relatorio': relatorio, '/sair': sair,
+    '/servicos': servicos, '/voltar': voltar, '/relatorio': relatorio, '/sair': sair, '/demonstracao': demonstracao,
 };

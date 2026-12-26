@@ -29,7 +29,7 @@ async function zerar() { await pool.end(); pool = await recriar('barbearia_qa');
 await povoar();
 
 const servidores = PORTAS.map((porta) => spawn(process.execPath, ['src/servidor.ts'],
-    { env: { ...process.env, PORTA: String(porta) }, stdio: ['ignore', 'ignore', 'inherit'] }));
+    { env: { ...process.env, PORTA: String(porta), DEMO: porta === 8035 ? '1' : '' }, stdio: ['ignore', 'ignore', 'inherit'] }));
 
 // Um "navegador": cookies próprios, preso a um dos servidores.
 interface Resp { status: number; html: string; destino: string }
@@ -205,6 +205,31 @@ try {
     const copiado = navegador(8034); copiado.cookies.set('sessao', p.cookies.get('sessao')!);
     await p.pedir('/sair');
     confere('depois de Sair, o cookie copiado não vale', (await copiado.pedir('/painel')).status === 302);
+
+    console.log('== Visita de demonstração ==');
+    confere('fora da demonstração a visita não existe', (await navegador(8033).pedir('/demonstracao')).status === 404);
+    const falso = navegador(8033); falso.cookies.set('olhar', '1');
+    confere('cookie de visita não vale fora da demonstração', (await falso.pedir('/painel')).status === 302);
+    await pool.query('DELETE FROM bloqueios');
+    await marcar(pool, 1, 1, dia, '16:00', 'Nome Secreto', '91944444449');
+    const v = navegador(8035);
+    confere('a visita abre a agenda do dia', (await v.pedir('/demonstracao?dia=' + dia)).destino === '/painel?dia=' + dia);
+    for (const caminho of ['/painel', '/horarios', '/servicos', '/voltar', '/relatorio']) confere(`visita abre ${caminho}`, (await v.pedir(caminho)).status === 200);
+    const visto = (await v.pedir('/painel?dia=' + dia)).html;
+    confere('visita não mostra nome nem número de visitante', visto.includes('Visitante do site') && !visto.includes('Nome Secreto') && !visto.includes('wa.me'));
+    const tv = await v.token('/horarios');
+    const foto = async () => JSON.stringify([await pool.query('SELECT * FROM agendamentos'), await pool.query('SELECT * FROM jornadas'), await pool.query('SELECT * FROM servicos'), await pool.query('SELECT * FROM bloqueios')]);
+    const antes = await foto();
+    const [{ id: alvo }] = await pool.query("SELECT id FROM agendamentos WHERE situacao='marcado' LIMIT 1");
+    const envios: [string, Record<string, unknown>][] = [
+        ['/painel', { id: alvo, situacao: 'cancelado' }], ['/servicos', { remover: 1 }], ['/servicos', { nome: 'X', duracao: 30, preco: 10 }],
+        ['/horarios', { de1: '10:00', ate1: '11:00' }], ['/horarios', { acao: 'bloqueio', de: `${dia}T10:00`, ate: `${dia}T11:00` }], ['/voltar', {}], ['/relatorio', {}],
+    ];
+    let recusados = 0;
+    for (const [caminho, dados] of envios) if ((await v.pedir(caminho, { csrf: tv, ...dados })).status === 403) recusados++;
+    confere('visita não consegue mudar nada', recusados === envios.length && await foto() === antes, `${recusados} de ${envios.length} recusados`);
+    await v.pedir('/sair');
+    confere('sair termina a visita', (await v.pedir('/painel')).status === 302);
 
     const intruso = navegador(8035), ti = await intruso.token('/entrar');
     await pool.query('DELETE FROM tentativas');

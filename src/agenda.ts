@@ -35,11 +35,20 @@ export async function horariosLivres(db: Db, barbeiro: number, duracao: number, 
     return livres;
 }
 
+// Primeiro dia, a partir de hoje, com algum horário livre. Procura só uma semana; se não achar, fica hoje.
+export async function proximoDia(db: Db, barbeiro: number, duracao: number): Promise<string> {
+    for (let i = 0; i < 7; i++) {
+        const dia = somarDias(hoje(), i);
+        if ((await horariosLivres(db, barbeiro, duracao, dia)).length) return dia;
+    }
+    return hoje();
+}
+
 // Devolve só os números, com o 55 do Brasil na frente. Vazio se não parecer um celular.
 export function limparWhatsapp(t: string): string {
     let n = t.replace(/\D/g, '');
     if (n.length === 11) n = '55' + n;
-    return /^55\d{11}$/.test(n) ? n : '';
+    return /^55[1-9]{2}\d{9}$/.test(n) ? n : ''; // nenhum DDD do Brasil tem zero
 }
 
 // Letras, números e espaços; recusa o que parece link, para ninguém usar o nome como propaganda.

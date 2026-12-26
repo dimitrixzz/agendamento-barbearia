@@ -1,5 +1,5 @@
 // Testa as regras da agenda num banco separado (barbearia_teste), recriado a cada vez.
-import { Recusa, entrarNaFila, filaComVaga, horaDeVoltar, horariosLivres, marcar } from '../src/agenda.ts';
+import { Recusa, entrarNaFila, filaComVaga, horaDeVoltar, horariosLivres, limparWhatsapp, marcar, proximoDia } from '../src/agenda.ts';
 import { diaDaSemana, hoje, somarDias } from '../src/tempo.ts';
 import { apagar, confere, falhas, recriar } from './ajuda.ts';
 
@@ -14,6 +14,9 @@ try {
     await pool.query("INSERT INTO jornadas VALUES (1, ?, '09:00', '12:00')", [diaDaSemana(dia)]);
     const livres = () => horariosLivres(pool, 1, 60, dia);
 
+    confere('acha o próximo dia com vaga', await proximoDia(pool, 1, 60) === dia);
+    confere('sem vaga nenhuma, fica hoje', await proximoDia(pool, 1, 600) === hoje());
+    confere('recusa DDD que não existe', limparWhatsapp('00900000001') === '' && limparWhatsapp('91900000001') !== '');
     confere('dia vazio oferece 9:00 a 11:00', igual(await livres(), ['09:00', '09:15', '09:30', '09:45', '10:00', '10:15', '10:30', '10:45', '11:00']), await livres());
     const codigo = await marcar(pool, 1, 1, dia, '09:00', 'João', '(91) 90000-0001');
     confere('marcar devolve um código', codigo.length === 32);
