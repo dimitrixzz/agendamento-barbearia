@@ -1,0 +1,358 @@
+/* Visual de barbearia: letreiro, poste listrado e fichas. Feito primeiro para celular. */
+
+/* Cores (claro) */
+:root {
+    color-scheme: light dark;
+    --fundo: #f3ede2;
+    --papel: #fffdf8;
+    --tinta: #231b16;
+    --suave: #5f544a;
+    --linha: #ddd2c0;
+    --borda: #857764;
+    --marca: #8f2318;
+    --marca-tinta: #fffaf3;
+    --latao: #7a5410;
+    --placa: #231b16;
+    --placa-tinta: #f8f0df;
+    --placa-filete: #d3a24f;
+    --ok: #17613d;
+    --ok-fundo: #e3f1e6;
+    --aviso: #79530a;
+    --aviso-fundo: #fbefcd;
+    --foco: #1b55a8;
+    --poste-a: #a92e22;
+    --poste-b: #24477f;
+    --poste-c: #fbf6ec;
+    --raio: 12px;
+    --brilho: rgb(143 35 24 / .10);
+    --curva: cubic-bezier(.22, 1, .36, 1);
+    --mola: cubic-bezier(.34, 1.56, .64, 1);
+    --sombra: 0 1px 2px rgb(40 25 10 / .08), 0 12px 28px -16px rgb(40 25 10 / .35);
+    --letreiro: "Bahnschrift", "Avenir Next Condensed", "Roboto Condensed", sans-serif-condensed, "Arial Narrow", sans-serif;
+}
+
+/* Cores (escuro): segue o aparelho, ou a chave de sol e lua (efeitos.js). As duas listas são iguais. */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-tema="claro"]) {
+        --fundo: #15110e; --papel: #211c18; --tinta: #f4ede1; --suave: #c2b6a6;
+        --linha: #3a322b; --borda: #8d8070; --marca: #e6b25c; --marca-tinta: #1d1406; --latao: #e6b25c;
+        --placa: #2a231d; --ok: #8ad8ad; --ok-fundo: #143023; --aviso: #f3cd78; --aviso-fundo: #33280f;
+        --foco: #93c4ff; --poste-a: #d8503f; --poste-b: #5585cf; --poste-c: #efe7d8;
+        --brilho: rgb(230 178 92 / .16);
+    }
+}
+:root[data-tema="claro"] { color-scheme: light; }
+:root[data-tema="escuro"] {
+        color-scheme: dark;
+        --fundo: #15110e; --papel: #211c18; --tinta: #f4ede1; --suave: #c2b6a6;
+        --linha: #3a322b; --borda: #8d8070; --marca: #e6b25c; --marca-tinta: #1d1406; --latao: #e6b25c;
+        --placa: #2a231d; --ok: #8ad8ad; --ok-fundo: #143023; --aviso: #f3cd78; --aviso-fundo: #33280f;
+        --foco: #93c4ff; --poste-a: #d8503f; --poste-b: #5585cf; --poste-c: #efe7d8;
+        --brilho: rgb(230 178 92 / .16);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+    margin: 0;
+    min-height: 100vh;
+    font: 1.0625rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(ellipse 90% 340px at 50% 0, var(--brilho), transparent) var(--fundo) no-repeat;
+    color: var(--tinta);
+    overflow-wrap: break-word;
+}
+/* Faixa do poste de barbeiro no topo */
+body::before {
+    content: "";
+    display: block;
+    height: 10px;
+    background: repeating-linear-gradient(-45deg,
+        var(--poste-a) 0 10px, var(--poste-c) 10px 20px,
+        var(--poste-b) 20px 30px, var(--poste-c) 30px 40px);
+}
+main { max-width: 30rem; margin: 0 auto; padding: 20px 16px 56px; padding-bottom: max(56px, env(safe-area-inset-bottom)); }
+
+/* Títulos */
+h1, h2, legend, .numero { font-family: var(--letreiro); font-stretch: condensed; }
+h1 { margin: 0 0 20px; font-size: clamp(2rem, 9vw, 2.6rem); line-height: 1.05; text-transform: uppercase; letter-spacing: .01em; text-wrap: balance; }
+h2 { margin: 36px 0 12px; font-size: 1.5rem; line-height: 1.15; text-transform: uppercase; letter-spacing: .03em; }
+h2::after { content: ""; display: block; width: 56px; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--latao); }
+
+/* Páginas do cliente e de entrada: título como placa de fachada */
+main > h1:first-child {
+    margin-top: 4px;
+    padding: 30px 20px 26px;
+    text-align: center;
+    background: var(--placa);
+    color: var(--placa-tinta);
+    border-radius: var(--raio);
+    outline: 2px solid var(--placa-filete);
+    outline-offset: -9px;
+}
+main > h1:first-child::after {
+    content: "";
+    display: block;
+    width: 96px;
+    height: 8px;
+    margin: 14px auto 0;
+    border-radius: 99px;
+    background: repeating-linear-gradient(-45deg,
+        #c4392c 0 6px, #fbf6ec 6px 12px, #3a67ad 12px 18px, #fbf6ec 18px 24px);
+}
+
+/* Menu do barbeiro */
+nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 24px; }
+nav a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 6px;
+    text-align: center;
+    font-size: .95rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-decoration: none;
+    color: var(--tinta);
+    background: var(--papel);
+    border: 1px solid var(--linha);
+    border-radius: 10px;
+}
+nav a:hover { border-color: var(--latao); }
+nav a[aria-current="page"] { background: var(--placa); color: var(--placa-tinta); border-color: var(--placa-filete); }
+nav a[href="sair"] { background: transparent; color: var(--suave); }
+
+/* Links */
+a { color: var(--marca); text-underline-offset: 3px; overflow-wrap: anywhere; }
+p > a:only-child { display: inline-block; padding: 10px 0; }
+
+/* Formulários */
+form { margin: 0; }
+main > form {
+    margin-bottom: 20px;
+    padding: 18px 16px;
+    background: var(--papel);
+    border: 1px solid var(--linha);
+    border-radius: var(--raio);
+    box-shadow: var(--sombra);
+}
+main > form > :first-child, main > form > input[type="hidden"] + label { margin-top: 0; }
+main > form > p { margin-top: 0; }
+label { display: block; margin-top: 16px; font-weight: 600; }
+input, select, button { font: inherit; border-radius: 10px; }
+input, select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 52px;
+    margin-top: 6px;
+    padding: 12px;
+    font-weight: 400;
+    color: var(--tinta);
+    background-color: var(--papel);
+    border: 1.5px solid var(--borda);
+}
+input:hover, select:hover { border-color: var(--latao); }
+input:user-invalid { border-color: var(--poste-a); border-width: 2px; }
+
+button {
+    width: 100%;
+    min-height: 54px;
+    margin-top: 20px;
+    padding: 12px 18px;
+    font-family: var(--letreiro);
+    font-stretch: condensed;
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    background: var(--marca);
+    color: var(--marca-tinta);
+    border: 2px solid var(--marca);
+}
+button:hover { filter: brightness(1.12); }
+button:active { scale: .97; }
+
+/* Primeiro passo do agendamento ("Ver horários") é secundário */
+body:not(:has(nav)) form[method="get"] button { background: transparent; color: var(--tinta); border-color: var(--tinta); }
+body:not(:has(nav)) form[method="get"] button:hover { background: var(--fundo); filter: none; }
+
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 3px; }
+
+/* Jornada da semana */
+fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-width: 0; margin: 16px 0 0; padding: 0; border: 0; }
+legend { margin-bottom: 4px; padding: 0; font-size: 1.15rem; font-weight: 700; }
+fieldset input { margin: 0; }
+
+/* Fichas (agenda, fila, serviços, clientes) */
+ul { display: grid; gap: 10px; margin: 16px 0; padding: 0; list-style: none; }
+li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--papel);
+    border: 1px solid var(--linha);
+    border-left: 6px solid var(--latao);
+    border-radius: var(--raio);
+    box-shadow: var(--sombra);
+}
+li > div { flex: 1 1 9rem; min-width: 0; }
+li strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+li > span { color: var(--suave); font-style: italic; }
+li.atendido { border-left-color: var(--ok); }
+li.cancelado { background: transparent; border-style: dashed; border-left-style: solid; border-left-color: var(--borda); color: var(--suave); box-shadow: none; }
+li.cancelado strong { text-decoration: line-through; }
+
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.acoes button { width: auto; min-height: 48px; margin: 0; padding: 8px 16px; font-size: 1.05rem; }
+.acoes button[value="atendido"] { flex: 1; background: var(--ok); border-color: var(--ok); color: var(--papel); }
+.acoes button[value="cancelado"], .acoes button[name="remover"] { background: transparent; color: var(--tinta); border-color: var(--borda); }
+li > .acoes:has([value="atendido"]) { flex: 1 1 100%; }
+
+.botao {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 8px 18px;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    background: #17613d;
+    color: #fff;
+    border-radius: 10px;
+}
+.botao:hover { filter: brightness(1.12); }
+
+/* Recados */
+.aviso, .ok { margin: 0 0 16px; padding: 14px 16px; font-weight: 600; border: 1.5px solid; border-radius: var(--raio); }
+.aviso { color: var(--aviso); background: var(--aviso-fundo); }
+.ok { color: var(--ok); background: var(--ok-fundo); }
+
+/* Comprovante depois de marcar */
+.ok:has(+ p a[href^="cancelar"]) {
+    margin: 0;
+    padding: 24px 18px;
+    font-family: var(--letreiro);
+    font-stretch: condensed;
+    font-size: 1.7rem;
+    line-height: 1.2;
+    text-align: center;
+    border-bottom: 2px dashed;
+    border-radius: var(--raio) var(--raio) 0 0;
+}
+.ok + p:has(a[href^="cancelar"]) {
+    margin: 0;
+    padding: 18px;
+    text-align: center;
+    background: var(--papel);
+    border: 1px solid var(--linha);
+    border-top: 0;
+    border-radius: 0 0 var(--raio) var(--raio);
+}
+
+/* Ganhos */
+.numero {
+    margin: 0;
+    padding: 24px 16px;
+    font-size: clamp(2.6rem, 14vw, 3.6rem);
+    font-weight: 700;
+    line-height: 1.1;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    background: var(--placa);
+    color: var(--placa-tinta);
+    border-radius: var(--raio);
+    outline: 2px solid var(--placa-filete);
+    outline-offset: -8px;
+}
+.numero + p { text-align: center; color: var(--suave); }
+.barra { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-variant-numeric: tabular-nums; }
+.barra span { flex: 0 0 2.75rem; font-weight: 600; }
+.barra i { flex: 0 1 auto; height: 18px; min-width: 4px; background: var(--marca); border-radius: 4px; }
+
+/* Chave de sol e lua (criada pelo efeitos.js) */
+.barra-tema { display: flex; justify-content: flex-end; max-width: 30rem; margin: 0 auto; padding: 8px 16px 0; }
+.barra-tema + main { padding-top: 8px; }
+.tema, .tema:hover { width: 68px; min-height: 48px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 99px; filter: none; }
+.trilho { position: relative; display: flex; align-items: center; justify-content: space-between; width: 64px; height: 32px; padding: 0 8px; border-radius: 99px; background: var(--linha); box-shadow: inset 0 1px 3px rgb(0 0 0 / .3); }
+.trilho svg { position: relative; width: 16px; height: 16px; fill: none; stroke: var(--suave); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bolinha { position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 14px 2px rgb(255 210 63 / .65); }
+.tema .sol { stroke: #4a3500; }
+.tema[aria-checked="true"] .bolinha { translate: 32px; background: #dfe3ff; box-shadow: 0 0 14px 2px rgb(170 180 255 / .55); }
+.tema[aria-checked="true"] .sol { stroke: var(--suave); }
+.tema[aria-checked="true"] .lua { stroke: #27318f; }
+
+/* Abertura com o poste girando (criada pelo efeitos.js, uma vez por visita) */
+.abertura { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; background: radial-gradient(closest-side, rgb(211 162 79 / .28), transparent) center / 140vmin 140vmin no-repeat #15110e; color: #f8f0df; }
+.abertura.saindo { opacity: 0; scale: 1.06; pointer-events: none; }
+.poste { width: 56px; height: 150px; border-block: 14px solid #d3a24f; border-radius: 16px; overflow: hidden; box-shadow: 0 22px 34px rgb(0 0 0 / .55); }
+.poste i { display: block; height: 300%; background: repeating-linear-gradient(-45deg, #c4392c 0 14px, #fbf6ec 14px 28px, #3a67ad 28px 42px, #fbf6ec 42px 56px); }
+.letras { margin-top: 28px; font: 700 clamp(2.4rem, 12vw, 3.4rem)/1 var(--letreiro); font-stretch: condensed; letter-spacing: .08em; }
+.letras b { display: inline-block; }
+.abertura p { margin: 10px 0 0; font-size: 1.1rem; color: #c2b6a6; }
+.carga { width: 160px; height: 3px; margin-top: 28px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / .12); }
+.carga i { display: block; height: 100%; background: #ffd23f; transform-origin: left; }
+
+/* Movimento, no jeito do Vitrine Studio. Quem desliga animações não vê nada disto. */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+    ::view-transition-old(root) { animation-duration: .18s; }
+    ::view-transition-new(root) { animation-duration: .32s; }
+    nav { view-transition-name: menu; }
+
+    @keyframes entrar { from { opacity: 0; translate: 0 16px; } }
+    @keyframes desenrolar { from { opacity: 0; transform: scaleY(0); } }
+    @keyframes passar { from { background-position: 180% 0, 0 0; } to { background-position: -80% 0, 0 0; } }
+    @keyframes encher { from { transform: scaleX(0); } }
+    @keyframes carimbar { from { opacity: 0; scale: 1.25; rotate: -3deg; } }
+    @keyframes brotar { from { opacity: 0; scale: .4; rotate: -12deg; } }
+    @keyframes girar { to { translate: 0 -79.2px; } }
+
+    main > form, main > h2, main > p, li, fieldset { animation: entrar .5s var(--curva) backwards; }
+    li:nth-child(2), main > form ~ form, fieldset:nth-of-type(2) { animation-delay: .07s; }
+    li:nth-child(3), fieldset:nth-of-type(3) { animation-delay: .14s; }
+    li:nth-child(n+4), fieldset:nth-of-type(n+4) { animation-delay: .2s; }
+
+    /* a placa desce e um reflexo passa por ela */
+    main > h1:first-child {
+        transform-origin: top;
+        background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / .2) 50%, transparent 60%) 180% 0 / 250% 100% no-repeat, var(--placa);
+        animation: desenrolar .55s var(--curva) backwards, passar .9s .55s cubic-bezier(.45, 0, .25, 1);
+    }
+    .numero { animation: carimbar .5s var(--mola) backwards; }
+    .ok:has(+ p a[href^="cancelar"]) { animation: carimbar .55s .1s var(--mola) backwards; }
+    .barra i { transform-origin: left; animation: encher .8s .2s var(--curva) backwards; }
+
+    nav a, button, .botao, li, input, select { transition: translate .18s var(--curva), scale .18s var(--curva), box-shadow .18s, border-color .18s, background-color .18s, color .18s, filter .18s; }
+    @media (hover: hover) {
+        nav a:hover, main button:hover, .botao:hover { translate: 0 -2px; box-shadow: 0 8px 18px -8px rgb(20 12 5 / .55); }
+        li:hover { translate: 0 -2px; }
+    }
+    nav a:active, main button:active, .botao:active { scale: .97; box-shadow: none; }
+    .bolinha { transition: translate .35s var(--curva), background-color .25s, box-shadow .25s; }
+    .trilho svg { transition: stroke .25s; }
+
+    .abertura { transition: opacity .35s, scale .35s; }
+    .poste { animation: brotar .6s var(--mola) backwards; }
+    .poste i { animation: girar .8s linear infinite; }
+    .letras b { animation: entrar .5s calc(.2s + var(--i) * 45ms) var(--mola) backwards; }
+    .abertura p { animation: entrar .5s .75s var(--curva) backwards; }
+    .carga i { animation: encher 1.4s .2s cubic-bezier(.45, 0, .25, 1) backwards; }
+}
+
+@media (min-width: 40rem) {
+    main { max-width: 34rem; padding-top: 36px; }
+    nav { grid-template-columns: repeat(6, auto); }
+}
+@media (prefers-reduced-motion: reduce) {
+    button:active { scale: none; }
+}
+@media (forced-colors: active) {
+    body::before, main > h1:first-child::after { display: none; }
+    .barra i { background: CanvasText; }
+}

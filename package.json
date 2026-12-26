@@ -1,0 +1,23 @@
+{
+  "name": "agendamento-barbearia",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/servidor.ts",
+    "checar": "tsc",
+    "teste": "node testes/teste.ts",
+    "ataques": "node testes/qa.ts",
+    "criar-banco": "node --env-file=.env banco/criar.ts",
+    "admin-nuvem": "node --env-file=.env src/servidor.ts"
+  },
+  "dependencies": {
+    "mariadb": "^3.5.6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^7.1.2"
+  }
+}
