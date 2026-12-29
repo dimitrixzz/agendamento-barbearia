@@ -17,6 +17,9 @@ export function criarPool() {
         ssl: e.BD_SSL === '1' ? { rejectUnauthorized: true } : undefined,
         charset: 'utf8mb4',
         connectionLimit: 5,
+        // O banco da nuvem demora a responder depois de um tempo parado; o padrão (1 s) desistia cedo demais.
+        connectTimeout: 5000,
+        acquireTimeout: 6000,
         dateStrings: true, // datas como texto, sempre no relógio de Belém
         decimalAsNumber: true,
         bigIntAsNumber: true,

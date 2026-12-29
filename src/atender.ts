@@ -3,9 +3,20 @@ import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { criarPool } from './conexao.ts';
 import { rotas } from './paginas.ts';
-import { Resposta, montarPedido, pagina } from './web.ts';
+import { Resposta, e, montarPedido, pagina } from './web.ts';
 
 const pool = criarPool();
+const TENTATIVAS = 10; // depois disso, a página de espera para de insistir e mostra o erro
+
+// O banco ainda está acordando: em vez de erro, uma página que tenta de novo sozinha.
+function paginaDeEspera(req: IncomingMessage): string {
+    const url = new URL(req.url || '/', 'http://localhost');
+    const vez = Number(url.searchParams.get('espera')) || 0;
+    if (req.method !== 'GET' || vez < 0 || vez >= TENTATIVAS) return '';
+    url.searchParams.set('espera', String(Math.floor(vez) + 1));
+    return pagina('Só um instante', `<meta http-equiv="refresh" content="2;url=${e(url.search)}"><p>A agenda está abrindo. Esta página se atualiza sozinha.</p>`);
+}
+
 const arquivos: Record<string, string> = { '/estilo.css': 'text/css', '/efeitos.js': 'text/javascript' };
 
 async function lerCorpo(req: IncomingMessage): Promise<string> {
@@ -56,6 +67,11 @@ export async function atender(req: IncomingMessage, res: ServerResponse) {
     } catch (x) {
         if (x instanceof Resposta) return responder(x.status, x.corpo);
         console.error(x);
+        const espera = (x as { code?: string }).code === 'ER_GET_CONNECTION_TIMEOUT' ? paginaDeEspera(req) : '';
+        if (espera) {
+            res.setHeader('Retry-After', '2');
+            return responder(503, espera);
+        }
         responder(500, '<meta charset="utf-8"><p>Algo deu errado. Tente de novo em instantes.</p>');
     }
 }
